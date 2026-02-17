@@ -9,7 +9,6 @@ import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
-import android.provider.Settings
 import android.app.NotificationManager
 import android.app.NotificationChannel
 import androidx.core.app.NotificationCompat
@@ -61,7 +60,7 @@ class MonitoringAccessibilityService : AccessibilityService() {
         val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setContentTitle("Doom Scroll Killer")
             .setContentText("Monitoring listening")
-            .setSmallIcon(android.R.drawable.ic_menu_zoom)
+            .setSmallIcon(R.drawable.ic_notification_idle)
             .setOngoing(true)
             .build()
 
@@ -72,11 +71,19 @@ class MonitoringAccessibilityService : AccessibilityService() {
         val minutes = timeRemaining / 60000
         val seconds = (timeRemaining % 60000) / 1000
         val timeText = "$minutes:${String.format("%02d", seconds)}"
+        val remainingPercentage = (timeRemaining * 100) / MONITORING_DURATION_MS;
+        val icon = when {
+            remainingPercentage > 75 -> R.drawable.ic_notification_full
+            remainingPercentage > 50 -> R.drawable.ic_notification_three_quarters
+            remainingPercentage > 25 -> R.drawable.ic_notification_half
+            remainingPercentage > 10 -> R.drawable.ic_notification_quarter
+            else -> R.drawable.ic_notification_almost
+        }
 
         val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setContentTitle("Doom Scroll Killer - Monitoring Active")
             .setContentText("Time remaining: $timeText")
-            .setSmallIcon(android.R.drawable.ic_menu_zoom)
+            .setSmallIcon(icon)
             .setOngoing(true)
             .setProgress(100, ((timeRemaining * 100) / MONITORING_DURATION_MS).toInt(), false)
             .build()

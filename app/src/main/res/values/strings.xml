@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">DoomScrollKiller</string>
+    <string name="app_name">Doom Scroll Killer</string>
     <string name="accessibility_service_description">Monitors app usage to help reduce endless scrolling</string>
 </resources>
