@@ -1,4 +1,28 @@
 <resources>
     <string name="app_name">DoomScrollKiller</string>
     <string name="accessibility_service_description">Monitors app usage to help reduce endless scrolling</string>
+    <string name="doom_scroll_killer">Doom Scroll Killer</string>
+    <string name="monitoring_listening">Monitoring listening</string>
+    <string name="monitoring_active">Doom Scroll Killer - Monitoring Active</string>
+    <string name="time_remaining">Time remaining: %1$s</string>
+    <string name="notification_channel_description">Notifications for DoomScrollKiller app monitoring</string>
+    <string name="monitored_app_started">%1$s started</string>
+    <string name="monitoring_connected">DoomScrollKiller monitoring connected</string>
+    <string name="times_up">Time\'s up!</string>
+    <!-- TODO: Remove or change this placeholder text -->
+    <string name="hello_blank_fragment">Hello blank fragment</string>
+    <!-- Preference Titles -->
+    <string name="messages_header">Messages</string>
+    <string name="sync_header">Sync</string>
+
+    <!-- Messages Preferences -->
+    <string name="signature_title">Your signature</string>
+    <string name="reply_title">Default reply action</string>
+
+    <!-- Sync Preferences -->
+    <string name="sync_title">Sync email periodically</string>
+    <string name="attachment_title">Download incoming attachments</string>
+    <string name="attachment_summary_on">Automatically download attachments for incoming emails
+    </string>
+    <string name="attachment_summary_off">Only download attachments when manually requested</string>
 </resources>

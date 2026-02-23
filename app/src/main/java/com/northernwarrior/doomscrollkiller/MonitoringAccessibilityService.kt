@@ -9,12 +9,16 @@ import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
-import android.provider.Settings
 import android.app.NotificationManager
 import android.app.NotificationChannel
 import androidx.core.app.NotificationCompat
+import com.northernwarrior.doomscrollkiller.interfaces.IMonitoredAppsService
+import org.koin.android.ext.android.inject
+import java.util.Locale
 
 class MonitoringAccessibilityService : AccessibilityService() {
+    private val monitoredAppsService: IMonitoredAppsService by inject()
+
     private val TAG = "MonitoringA11yService"
     private val NOTIFICATION_CHANNEL_ID = "doom_scroll_killer_channel"
     private val NOTIFICATION_ID = 1
@@ -46,46 +50,10 @@ class MonitoringAccessibilityService : AccessibilityService() {
         _showBaseNotification()
     }
 
-    private fun _createNotificationChannel() {
-        val channel = NotificationChannel(
-            NOTIFICATION_CHANNEL_ID,
-            "Doom Scroll Killer",
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = "Notifications for DoomScrollKiller app monitoring"
-        }
-        notificationManager?.createNotificationChannel(channel)
-    }
-
-    private fun _showBaseNotification() {
-        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-            .setContentTitle("Doom Scroll Killer")
-            .setContentText("Monitoring listening")
-            .setSmallIcon(android.R.drawable.ic_menu_zoom)
-            .setOngoing(true)
-            .build()
-
-        startForeground(NOTIFICATION_ID, notification)
-    }
-
-    private fun _updateNotificationWithTimer(timeRemaining: Long) {
-        val minutes = timeRemaining / 60000
-        val seconds = (timeRemaining % 60000) / 1000
-        val timeText = "$minutes:${String.format("%02d", seconds)}"
-
-        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-            .setContentTitle("Doom Scroll Killer - Monitoring Active")
-            .setContentText("Time remaining: $timeText")
-            .setSmallIcon(android.R.drawable.ic_menu_zoom)
-            .setOngoing(true)
-            .setProgress(100, ((timeRemaining * 100) / MONITORING_DURATION_MS).toInt(), false)
-            .build()
-
-        notificationManager?.notify(NOTIFICATION_ID, notification)
-    }
-
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { return; }
+        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            return
+        }
 
         val packageName = event.packageName?.toString() ?: "Unknown"
         val className = event.className?.toString() ?: "Unknown"
@@ -97,14 +65,21 @@ class MonitoringAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (packageName != TARGET_PACKAGE) {
+        val apps = monitoredAppsService.getApps();
+        if (apps.isEmpty()) {
+            return  // If there are no monitored apps, ignore all
+        }
+
+        val found = apps.find { it.packageName == packageName }
+
+        if (found == null) {
             _stopCurrentMonitoring()
             return
         }
-        if (_isAlreadyMonitoring()){
-            return;
+        if (_isAlreadyMonitoring()) {
+            return
         }
-        _showToast("Instagram started")
+        _showToast(getString(R.string.monitored_app_started, found.appName))
         _startMonitoring()
     }
 
@@ -115,7 +90,7 @@ class MonitoringAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         Log.d(TAG, "Accessibility service connected")
-        _showToast("DoomScrollKiller monitoring connected")
+        _showToast(getString(R.string.monitoring_connected))
         // Configure the accessibility service
         val info = AccessibilityServiceInfo().apply {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -125,6 +100,45 @@ class MonitoringAccessibilityService : AccessibilityService() {
         }
         serviceInfo = info
     }
+
+    private fun _createNotificationChannel() {
+        val channel = NotificationChannel(
+            NOTIFICATION_CHANNEL_ID,
+            getString(R.string.doom_scroll_killer),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = getString(R.string.notification_channel_description)
+        }
+        notificationManager?.createNotificationChannel(channel)
+    }
+
+    private fun _showBaseNotification() {
+        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+            .setContentTitle(getString(R.string.doom_scroll_killer))
+            .setContentText(getString(R.string.monitoring_listening))
+            .setSmallIcon(android.R.drawable.ic_menu_zoom)
+            .setOngoing(true)
+            .build()
+
+        startForeground(NOTIFICATION_ID, notification)
+    }
+
+    private fun _updateNotificationWithTimer(timeRemaining: Long) {
+        val minutes = timeRemaining / 60000
+        val seconds = (timeRemaining % 60000) / 1000
+        val timeText = "$minutes:${String.format(Locale.getDefault(), "%02d", seconds)}"
+
+        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+            .setContentTitle(getString(R.string.monitoring_active))
+            .setContentText(getString(R.string.time_remaining, timeText))
+            .setSmallIcon(android.R.drawable.ic_menu_zoom)
+            .setOngoing(true)
+            .setProgress(100, ((timeRemaining * 100) / MONITORING_DURATION_MS).toInt(), false)
+            .build()
+
+        notificationManager?.notify(NOTIFICATION_ID, notification)
+    }
+
 
     private fun _isAlreadyMonitoring(): Boolean {
         return countDownTimer != null
@@ -143,10 +157,11 @@ class MonitoringAccessibilityService : AccessibilityService() {
         // (i.e., stop monitoring if class name IS in the list)
         return !classNames.contains(className)
     }
+
     private fun _startMonitoring() {
         if (_isAlreadyMonitoring()) {
             Log.d(TAG, "Monitoring timer already running, just keep it running")
-            return;
+            return
         }
         Log.d(TAG, "Starting monitoring timer for ${MONITORING_DURATION_MS / 1000} seconds")
 
@@ -158,13 +173,16 @@ class MonitoringAccessibilityService : AccessibilityService() {
             override fun onTick(millisUntilFinished: Long) {
                 val minutesRemaining = millisUntilFinished / 60000
                 val secondsRemaining = (millisUntilFinished % 60000) / 1000
-                Log.d(TAG, "Time remaining: $minutesRemaining:${String.format("%02d", secondsRemaining)}")
+                Log.d(
+                    TAG,
+                    "Time remaining: $minutesRemaining:${String.format("%02d", secondsRemaining)}"
+                )
                 _updateNotificationWithTimer(millisUntilFinished)
             }
 
             override fun onFinish() {
                 Log.d(TAG, "Timer finished - launching home screen")
-                _showToast("Time's up!")
+                _showToast(getString(R.string.times_up))
                 _launchHomeScreen()
                 _showBaseNotification()
             }
@@ -173,7 +191,9 @@ class MonitoringAccessibilityService : AccessibilityService() {
     }
 
     private fun _stopCurrentMonitoring() {
-        if (countDownTimer == null) { return; }
+        if (countDownTimer == null) {
+            return
+        }
         Log.d(TAG, "Stopping current monitoring timer")
         countDownTimer?.cancel()
         countDownTimer = null
@@ -199,4 +219,3 @@ class MonitoringAccessibilityService : AccessibilityService() {
         }
     }
 }
-
